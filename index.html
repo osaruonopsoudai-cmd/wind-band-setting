@@ -384,8 +384,70 @@ for (let i = 0; i < n; i++) {
         }
         function refresh() {
             $('count').textContent = `(${ps.length}人 / ${ds.length}台)`; $('plist').innerHTML = ''; ps.forEach(p => {let e = document.createElement('div'); e.className = 'entry' + (sel === p.id ? ' active' : ''); e.textContent = `${p.instrument}｜${p.name}`; e.onclick = () => {sel = p.id; selD = null; refresh()}; $('plist').append(e)}); $('dlist').innerHTML = ''; ds.forEach(p => {let e = document.createElement('div'); e.className = 'entry' + (selD === p.id ? ' active' : ''); e.textContent = `${p.type}｜${p.name}`; e.onclick = () => {selD = p.id; sel = null; refresh()}; $('dlist').append(e)});
-            let p = ps.find(x => x.id === sel), q = ds.find(x => x.id === selD); $('instrument').value = p?.instrument || '未設定'; $('pname').value = p?.name || ''; $('level').value = p?.level || 0; $('apply').disabled = $('del').disabled = !p; $('ptype2').value = q?.type || percs[0]; $('ptxt2').value = q?.name || ''; $('applyp').disabled = $('delp').disabled = !q; draw(); update3d()
-        }
+            let p = ps.find(x => x.id === sel), q = ds.find(x => x.id === selD); $('instrument').value = p?.instrument || '未設定'; $('pname').value = p?.name || ''; $('level').value = p?.level || 0; $('apply').disabled = $('del').disabled = !p; $('ptype2').value = q?.type || percs[0]; $('ptxt2').value = q?.name || ''; $('applyp').disabled = $('delp').disabled = !q; draw(); update3d()}
+        // 各段の奥行き設定
+let riserDepths = [];
+const DEFAULT_RISER_DEPTH = 1.05;
+
+// 段数に応じて奥行き設定を調整
+function ensureRiserDepths() {
+    const n = +$('risers').value;
+
+    while (riserDepths.length < n) {
+        riserDepths.push(DEFAULT_RISER_DEPTH);
+    }
+
+    if (riserDepths.length > n) {
+        riserDepths.length = n;
+    }
+}
+
+// 奥行き設定画面を更新
+function renderRiserDepthControls() {
+    ensureRiserDepths();
+
+    const container = $('riserDepthControls');
+    container.innerHTML = '';
+
+    riserDepths.forEach((depth, i) => {
+        const item = document.createElement('div');
+        item.style.marginBottom = '12px';
+
+        item.innerHTML = `
+            <label style="display:flex; justify-content:space-between;">
+                <span>${riserDepths.length - i}段目</span>
+                <strong id="riserDepthValue${i}">
+                    ${depth.toFixed(2)}
+                </strong>
+            </label>
+
+            <input
+                type="range"
+                min="0.5"
+                max="2.5"
+                step="0.05"
+                value="${depth}"
+                style="width:100%;"
+                id="riserDepthInput${i}"
+            >
+        `;
+
+        container.appendChild(item);
+
+        const slider = item.querySelector('input');
+
+        slider.addEventListener('input', () => {
+            riserDepths[i] = Number(slider.value);
+
+            $('riserDepthValue' + i).textContent =
+                riserDepths[i].toFixed(2);
+
+            draw();
+            update3d();
+        });
+    });
+}
+
         function pos(e) {let r = cv.getBoundingClientRect(); return {x: clamp((e.clientX - r.left - 40) / (r.width - 80), 0, 1), y: clamp((e.clientY - r.top - 40) / (r.height - 80), 0, 1)}}
         cv.addEventListener('pointerdown', e => {let q = pos(e), found = null, type = '', dist = .045; for (let p of ps) {let z = Math.hypot(p.x - q.x, p.y - q.y); if (z < dist) {found = p; type = 'p'; dist = z} } for (let p of ds) {let z = Math.hypot(p.x - q.x, p.y - q.y); if (z < dist) {found = p; type = 'd'; dist = z} } if (found) {sel = type === 'p' ? found.id : null; selD = type === 'd' ? found.id : null; drag = {id: found.id, type}; cv.setPointerCapture(e.pointerId); refresh()} });
         cv.addEventListener('pointermove', e => {if (!drag) return; let q = pos(e), a = drag.type === 'p' ? ps : ds, p = a.find(x => x.id === drag.id); if (p) {p.x = q.x; p.y = q.y; draw(); update3d()} }); cv.addEventListener('pointerup', () => drag = null);
